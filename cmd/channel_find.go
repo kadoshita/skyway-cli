@@ -1,10 +1,7 @@
 package cmd
 
 import (
-	"encoding/json"
-	"fmt"
-
-	"github.com/kadoshita/skyway-cli/internal"
+	"github.com/kadoshita/skyway-cli/internal/actions"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -17,36 +14,22 @@ var channelFindCmd = &cobra.Command{
 		viper.BindPFlag("skyway.channel.url", cmd.Flags().Lookup("url"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		appId := viper.GetString("skyway.app_id")
-		secretKey := viper.GetString("skyway.secret_key")
-		url := viper.GetString("skyway.channel.url")
-
 		id, err := cmd.Flags().GetString("id")
 		cobra.CheckErr(err)
-
 		name, err := cmd.Flags().GetString("name")
 		cobra.CheckErr(err)
-
 		pretty, err := cmd.Flags().GetBool("pretty")
 		cobra.CheckErr(err)
 
-		token, err := GenerateAdminToken(appId, secretKey, 3600, []string{})
-		cobra.CheckErr(err)
-
-		channel, err := internal.GetChannel(id, name, token, url)
-		cobra.CheckErr(err)
-
-		if pretty {
-			jsonString, err := json.MarshalIndent(channel, "", "  ")
-			cobra.CheckErr(err)
-
-			fmt.Println(string(jsonString))
-		} else {
-			jsonString, err := json.Marshal(channel)
-			cobra.CheckErr(err)
-
-			fmt.Println(string(jsonString))
+		in := actions.ChannelFindInput{
+			Id:        id,
+			Name:      name,
+			AppId:     viper.GetString("skyway.app_id"),
+			SecretKey: viper.GetString("skyway.secret_key"),
+			URL:       viper.GetString("skyway.channel.url"),
+			Pretty:    pretty,
 		}
+		cobra.CheckErr(actions.ChannelFind(cmd.Context(), in, cmd.OutOrStdout()))
 	},
 }
 

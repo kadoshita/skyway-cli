@@ -1,4 +1,4 @@
-package cmd_test
+package actions_test
 
 import (
 	"crypto/hmac"
@@ -11,7 +11,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"github.com/kadoshita/skyway-cli/cmd"
+	"github.com/kadoshita/skyway-cli/internal/actions"
 )
 
 var appId = "402e60fb-9698-4eb9-9ee2-6d3d66a78068"
@@ -28,7 +28,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err != nil {
 				t.Error("正常なトークンの場合はエラーが発生しない")
@@ -43,7 +43,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(uuid.New().String()))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("シークレットキーが異なる場合はエラー")
@@ -59,7 +59,7 @@ func TestVerify(t *testing.T) {
 			signature := strings.TrimRight(base64.RawURLEncoding.EncodeToString(hmac.Sum(nil)), "=")
 			tokenString := fmt.Sprintf("%s.%s", tokenWithoutSignature, signature)
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("ペイロードがJSON形式ではない場合はエラー")
@@ -77,7 +77,7 @@ func TestVerify(t *testing.T) {
 
 			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("jtiが無い場合はエラー")
@@ -92,7 +92,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("jtiがUUID v4形式ではない場合はエラー")
@@ -108,7 +108,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("iatが無い場合はエラー")
@@ -123,7 +123,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("iatが秒単位のUNIXタイムスタンプではない場合はエラー")
@@ -138,7 +138,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("iatが現在時刻の2分後よりも後の場合はエラー")
@@ -154,7 +154,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("expが無い場合はエラー")
@@ -169,7 +169,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("expが秒単位のUNIXタイムスタンプではない場合はエラー")
@@ -184,7 +184,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("expがiatから72時間を超えている場合はエラー")
@@ -201,7 +201,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{"id": appId}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("versionが未指定、1、2以外の場合はエラー")
@@ -217,7 +217,7 @@ func TestVerify(t *testing.T) {
 				"version": 2,
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scopeが無い場合はエラー")
@@ -232,7 +232,7 @@ func TestVerify(t *testing.T) {
 				"scope":   42,
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scopeが数値の場合はエラー")
@@ -247,7 +247,7 @@ func TestVerify(t *testing.T) {
 				"scope":   "invalid-scope",
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scopeが文字列の場合はエラー")
@@ -262,7 +262,7 @@ func TestVerify(t *testing.T) {
 				"scope":   []int{},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scopeが配列の場合はエラー")
@@ -279,7 +279,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scope.appが無い場合はエラー")
@@ -294,7 +294,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": []int{}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scope.appがオブジェクトでは無い場合はエラー")
@@ -311,7 +311,7 @@ func TestVerify(t *testing.T) {
 				"scope":   map[string]interface{}{"app": map[string]interface{}{}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scope.app.idが無い場合はエラー")
@@ -328,7 +328,7 @@ func TestVerify(t *testing.T) {
 				}},
 			}).SignedString([]byte(secretKey))
 
-			err := cmd.VerifyToken(tokenString, secretKey)
+			err := actions.VerifyToken(tokenString, secretKey)
 
 			if err == nil {
 				t.Error("scope.app.idがUUID v4形式ではない場合はエラー")
@@ -350,7 +350,7 @@ func TestVerify(t *testing.T) {
 		}
 		tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secretKey))
 
-		err := cmd.VerifyToken(tokenString, secretKey)
+		err := actions.VerifyToken(tokenString, secretKey)
 
 		if err == nil {
 			t.Error("tokenのサイズが7KBを超えている場合はエラー")

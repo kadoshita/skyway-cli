@@ -1,10 +1,7 @@
 package cmd
 
 import (
-	"fmt"
-
-	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
+	"github.com/kadoshita/skyway-cli/internal/actions"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -21,25 +18,17 @@ var tokenServeCmd = &cobra.Command{
 		viper.BindPFlag("skyway.token.tmpl", cmd.Flags().Lookup("tmpl"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		appId := viper.GetString("skyway.app_id")
-		secretKey := viper.GetString("skyway.secret_key")
-		expire := viper.GetInt("skyway.token.expire")
-		tokenTmpl := viper.GetString("skyway.token.tmpl")
 		port, err := cmd.Flags().GetInt("port")
 		cobra.CheckErr(err)
 
-		server := echo.New()
-		server.HideBanner = true
-		server.Use(middleware.Logger())
-
-		server.GET("/token", func(c echo.Context) error {
-			tokenString, err := GenerateToken(tokenTmpl, appId, secretKey, expire, []string{})
-			if err != nil {
-				return c.String(500, err.Error())
-			}
-			return c.String(200, tokenString)
-		})
-		server.Start(":" + fmt.Sprint(port))
+		in := actions.TokenServeInput{
+			AppId:     viper.GetString("skyway.app_id"),
+			SecretKey: viper.GetString("skyway.secret_key"),
+			Expire:    viper.GetInt("skyway.token.expire"),
+			Tmpl:      viper.GetString("skyway.token.tmpl"),
+			Port:      port,
+		}
+		cobra.CheckErr(actions.TokenServe(cmd.Context(), in, cmd.OutOrStdout()))
 	},
 }
 

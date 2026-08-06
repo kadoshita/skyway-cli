@@ -1,40 +1,10 @@
 package cmd
 
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
-
-	"github.com/kadoshita/skyway-cli/internal"
+	"github.com/kadoshita/skyway-cli/internal/actions"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
-
-const tokenTempl = `{
-  "jti": "JTI_PLACEHOLDER",
-  "iat": 0,
-  "exp": 0,
-  "version": 2,
-  "scope": {
-    "app": {
-      "id": "APP_ID_PLACEHOLDER",
-      "actions": [
-        "read"
-      ],
-      "turn": true,
-      "channels": [
-        {
-          "id": "%s",
-          "name": "%s",
-          "actions": [
-            "read"
-          ],
-          "members": []
-        }
-      ]
-    }
-  }
-}`
 
 // channelWatchCmd represents the watch command
 var channelWatchCmd = &cobra.Command{
@@ -44,40 +14,22 @@ var channelWatchCmd = &cobra.Command{
 		viper.BindPFlag("skyway.rtc_api.url", cmd.Flags().Lookup("url"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		appId := viper.GetString("skyway.app_id")
-		secretKey := viper.GetString("skyway.secret_key")
-		url := viper.GetString("skyway.rtc_api.url")
-
 		id, err := cmd.Flags().GetString("id")
 		cobra.CheckErr(err)
-
 		name, err := cmd.Flags().GetString("name")
 		cobra.CheckErr(err)
-
 		pretty, err := cmd.Flags().GetBool("pretty")
 		cobra.CheckErr(err)
 
-		token, err := GenerateToken(fmt.Sprintf(tokenTempl, id, name), appId, secretKey, 3*24*60*60, []string{})
-		cobra.CheckErr(err)
-
-		handleEvents := make(chan string)
-		go func() {
-			for {
-				event := <-handleEvents
-
-				if pretty {
-					var buffer bytes.Buffer
-					err := json.Indent(&buffer, []byte(event), "", "  ")
-					cobra.CheckErr(err)
-
-					fmt.Println(buffer.String())
-				} else {
-					fmt.Println(event)
-				}
-			}
-		}()
-		err = internal.SubscribeEvents(id, name, token, appId, url, handleEvents)
-		cobra.CheckErr(err)
+		in := actions.ChannelWatchInput{
+			Id:        id,
+			Name:      name,
+			AppId:     viper.GetString("skyway.app_id"),
+			SecretKey: viper.GetString("skyway.secret_key"),
+			URL:       viper.GetString("skyway.rtc_api.url"),
+			Pretty:    pretty,
+		}
+		cobra.CheckErr(actions.ChannelWatch(cmd.Context(), in, cmd.OutOrStdout()))
 	},
 }
 

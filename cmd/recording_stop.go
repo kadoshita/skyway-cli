@@ -1,10 +1,7 @@
 package cmd
 
 import (
-	"encoding/json"
-	"fmt"
-
-	"github.com/kadoshita/skyway-cli/internal"
+	"github.com/kadoshita/skyway-cli/internal/actions"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -14,36 +11,22 @@ var recordingStopCmd = &cobra.Command{
 	Use:   "stop",
 	Short: "Stop recording by delete a recording session",
 	Run: func(cmd *cobra.Command, args []string) {
-		appId := viper.GetString("skyway.app_id")
-		secretKey := viper.GetString("skyway.secret_key")
-		url := viper.GetString("skyway.recording.url")
-
 		channelId, err := cmd.Flags().GetString("channel-id")
 		cobra.CheckErr(err)
-
 		sessionId, err := cmd.Flags().GetString("session-id")
 		cobra.CheckErr(err)
-
 		pretty, err := cmd.Flags().GetBool("pretty")
 		cobra.CheckErr(err)
 
-		token, err := GenerateAdminToken(appId, secretKey, 3600, []string{})
-		cobra.CheckErr(err)
-
-		response, err := internal.DeleteSession(channelId, sessionId, token, url)
-		cobra.CheckErr(err)
-
-		if pretty {
-			jsonString, err := json.MarshalIndent(response, "", "  ")
-			cobra.CheckErr(err)
-
-			fmt.Println(string(jsonString))
-		} else {
-			jsonString, err := json.Marshal(response)
-			cobra.CheckErr(err)
-
-			fmt.Println(string(jsonString))
+		in := actions.RecordingSessionInput{
+			ChannelId: channelId,
+			SessionId: sessionId,
+			AppId:     viper.GetString("skyway.app_id"),
+			SecretKey: viper.GetString("skyway.secret_key"),
+			URL:       viper.GetString("skyway.recording.url"),
+			Pretty:    pretty,
 		}
+		cobra.CheckErr(actions.RecordingStop(cmd.Context(), in, cmd.OutOrStdout()))
 	},
 }
 
