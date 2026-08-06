@@ -19,7 +19,7 @@ SkyWay CLIは、SkyWayを利用したアプリケーションの開発を効率�
 - **Auth Token 発行** (`token`) — v3 (最新, 既定) / v2 (レガシー) の Auth Token および Admin Auth Token を発行、`--set` で任意 JSON パスを差し替え可能
 - **Auth Token 検証・デコード** (`token verify`, `token decode`) — 署名検証と Claim デコード
 - **Auth Token 配信サーバー** (`token serve`) — GET /token で新しいトークンを返す HTTP サーバー
-- **Webhook 受信ヘルパー** (`webhook serve`, `webhook verify`) — HMAC-SHA256 署名検証 + verification handshake 対応
+- **Webhook 受信ヘルパー** (`webhook serve`, `webhook verify`, `webhook send`) — HMAC-SHA256 署名検証 + verification handshake 対応、およびダミー Webhook 送信
 - **STT** (`stt start`, `stt stop`, `stt get`) — SkyWay Speech-to-Text セッション制御 (β)
 - **対話式モード** (`interactive` または `wizard`) — SkyWay の用語を知らなくても、上記コマンドをフォーム入力形式でウィザード実行
 - **Channel API** (deprecated) — 既存の `channel create/get/find/watch` は互換のために残していますが、SkyWay 側で非推奨のため Room API への移行を推奨
@@ -147,6 +147,23 @@ $ curl -X POST http://localhost:8080/ \
 # 単発署名検証 (stdin から body を渡す)
 $ printf '%s' "$BODY" | skyway-cli webhook verify \
     --signing-key <hex-key> --timestamp "$TS" --signature "$SIG"
+
+# 受信サーバーの動作確認用: ダミーの署名付き Webhook を送る
+# (SkyWay からの本物のイベントを待たずに receiver をテストできる)
+$ skyway-cli webhook send \
+    --url http://localhost:8080/ \
+    --event ROOM_MEMBER_JOINED \
+    --signing-key <hex-key> \
+    --app-id <app-uuid>
+
+# 送信せず内容だけ確認する (--dry-run)
+$ skyway-cli webhook send --event WEBHOOK_URL_VERIFICATION \
+    --signing-key <hex-key> --app-id <app-uuid> --dry-run --pretty
+
+# data フィールドを自分で指定する
+$ skyway-cli webhook send --url http://localhost:8080/ \
+    --event ROOM_CREATED --signing-key <hex-key> --app-id <app-uuid> \
+    --data '{"room":{"id":"my-room-id","name":"my-room"}}'
 ```
 
 ## ドキュメントの自動生成

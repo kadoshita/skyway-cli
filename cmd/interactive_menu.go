@@ -33,6 +33,7 @@ const (
 
 	opWebhookServe  wizardOp = "webhook:serve"
 	opWebhookVerify wizardOp = "webhook:verify"
+	opWebhookSend   wizardOp = "webhook:send"
 
 	opSTTStart wizardOp = "stt:start"
 	opSTTStop  wizardOp = "stt:stop"
@@ -63,6 +64,7 @@ var wizardMenu = []struct {
 	{"[Token] Serve (HTTP)", opTokenServe},
 	{"[Webhook] Serve (receive & verify)", opWebhookServe},
 	{"[Webhook] Verify (single signature)", opWebhookVerify},
+	{"[Webhook] Send (dummy signed request)", opWebhookSend},
 	{"[STT] Start", opSTTStart},
 	{"[STT] Stop", opSTTStop},
 	{"[STT] Get", opSTTGet},
@@ -127,6 +129,8 @@ func dispatchWizard(ctx context.Context, out io.Writer, op wizardOp) error {
 		return formWebhookServe(ctx, out)
 	case opWebhookVerify:
 		return formWebhookVerify(ctx, out)
+	case opWebhookSend:
+		return formWebhookSend(ctx, out)
 	case opSTTStart:
 		return formSTTStart(ctx, out)
 	case opSTTStop:

@@ -1,14 +1,15 @@
 ## skyway-cli webhook
 
-SkyWay Webhook receive helpers
+SkyWay Webhook helpers (receive, verify, send)
 
 ### Synopsis
 
-Utilities for receiving and verifying SkyWay webhooks.
+Utilities for receiving, verifying, and sending SkyWay webhooks.
 
 Webhook endpoints and signing keys are configured via the SkyWay Console UI
 (SkyWay does not currently expose a public admin API for webhook registration).
-This CLI only helps with the receiver side.
+This CLI helps with the receiver side (`serve` / `verify`) and with
+generating signed dummy requests (`send`) for exercising a receiver.
 
 ```
 skyway-cli webhook [flags]
@@ -30,6 +31,7 @@ skyway-cli webhook [flags]
 ### SEE ALSO
 
 * [skyway-cli](skyway-cli.md)	 - A CLI tool for SkyWay developers
+* [skyway-cli webhook send](skyway-cli_webhook_send.md)	 - Send a signed dummy SkyWay webhook to a target URL
 * [skyway-cli webhook serve](skyway-cli_webhook_serve.md)	 - Receive SkyWay webhooks and print verified payloads to stdout
 * [skyway-cli webhook verify](skyway-cli_webhook_verify.md)	 - Verify a single SkyWay webhook signature (body from stdin)
 

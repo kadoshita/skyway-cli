@@ -3,6 +3,7 @@ package actions
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -82,4 +83,57 @@ func WebhookVerify(ctx context.Context, in WebhookVerifyInput, out io.Writer) er
 	}
 	_, err = fmt.Fprintln(out, "Signature is valid")
 	return err
+}
+
+// WebhookSendInput drives `skyway-cli webhook send`.
+// Sends a signed dummy webhook to a target URL for exercising a receiver.
+type WebhookSendInput struct {
+	URL        string
+	SigningKey string
+	AppId      string
+	EventType  string
+	// Data is the raw JSON to use for the payload's `data` field. When empty,
+	// the sample data for EventType is filled in.
+	Data json.RawMessage
+	// Timestamp is the ISO 8601 string embedded in the payload envelope. When
+	// empty, `now` (UTC) is used. Independent of the header timestamp.
+	Timestamp string
+	// SignedTimestamp is the X-SkyWay-Request-Timestamp header value (unix
+	// seconds string). When empty, `now.Unix()` is used.
+	SignedTimestamp string
+	DryRun          bool
+	Pretty          bool
+}
+
+// WebhookSend constructs a SkyWay-shaped payload, HMAC-signs it, and POSTs to
+// in.URL. With DryRun the exact request that would be sent (headers, body,
+// signature) is printed to out and no network call is made. Handy for
+// exercising a receiver end-to-end without waiting for real SkyWay traffic.
+func WebhookSend(ctx context.Context, in WebhookSendInput, out io.Writer) error {
+	if in.SigningKey == "" {
+		return fmt.Errorf("--signing-key is required (or set skyway.webhook.signing_key)")
+	}
+	if in.EventType == "" {
+		return fmt.Errorf("--event is required (see WebhookEventTypes for the accepted list)")
+	}
+	if !in.DryRun && in.URL == "" {
+		return fmt.Errorf("--url is required (target endpoint)")
+	}
+	payload, err := internal.BuildWebhookPayload(in.EventType, in.AppId, in.Timestamp, in.Data)
+	if err != nil {
+		return err
+	}
+	req := internal.SendWebhookRequest{
+		URL:      in.URL,
+		Payload:  payload,
+		SignedTs: in.SignedTimestamp,
+		KeyHex:   in.SigningKey,
+	}
+	result, err := internal.SendWebhook(req, in.DryRun)
+	if err != nil {
+		// Still print what we tried so operators can inspect the failed request.
+		_ = WriteJSON(out, result, in.Pretty)
+		return err
+	}
+	return WriteJSON(out, result, in.Pretty)
 }
