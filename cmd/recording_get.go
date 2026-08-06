@@ -10,8 +10,11 @@ import (
 var recordingGetCmd = &cobra.Command{
 	Use:   "get",
 	Short: "Get a recording session",
+	Long:  `Fetch the current state of a recording session. Provide exactly one of --channel-id or --room-id.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		channelId, err := cmd.Flags().GetString("channel-id")
+		cobra.CheckErr(err)
+		roomId, err := cmd.Flags().GetString("room-id")
 		cobra.CheckErr(err)
 		sessionId, err := cmd.Flags().GetString("session-id")
 		cobra.CheckErr(err)
@@ -20,6 +23,7 @@ var recordingGetCmd = &cobra.Command{
 
 		in := actions.RecordingSessionInput{
 			ChannelId: channelId,
+			RoomId:    roomId,
 			SessionId: sessionId,
 			AppId:     viper.GetString("skyway.app_id"),
 			SecretKey: viper.GetString("skyway.secret_key"),
@@ -33,6 +37,9 @@ var recordingGetCmd = &cobra.Command{
 func init() {
 	recordingCmd.AddCommand(recordingGetCmd)
 
-	recordingGetCmd.Flags().String("channel-id", "", "Channel ID")
+	recordingGetCmd.Flags().String("channel-id", "", "Channel ID (legacy Channel API)")
+	recordingGetCmd.Flags().String("room-id", "", "Room ID (Room API)")
 	recordingGetCmd.Flags().String("session-id", "", "RecordingSession ID")
+	recordingGetCmd.MarkFlagsMutuallyExclusive("channel-id", "room-id")
+	recordingGetCmd.MarkFlagsOneRequired("channel-id", "room-id")
 }

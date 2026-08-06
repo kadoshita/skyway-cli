@@ -10,8 +10,11 @@ import (
 var recordingStopCmd = &cobra.Command{
 	Use:   "stop",
 	Short: "Stop recording by delete a recording session",
+	Long:  `Finalize a recording session. Provide exactly one of --channel-id or --room-id.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		channelId, err := cmd.Flags().GetString("channel-id")
+		cobra.CheckErr(err)
+		roomId, err := cmd.Flags().GetString("room-id")
 		cobra.CheckErr(err)
 		sessionId, err := cmd.Flags().GetString("session-id")
 		cobra.CheckErr(err)
@@ -20,6 +23,7 @@ var recordingStopCmd = &cobra.Command{
 
 		in := actions.RecordingSessionInput{
 			ChannelId: channelId,
+			RoomId:    roomId,
 			SessionId: sessionId,
 			AppId:     viper.GetString("skyway.app_id"),
 			SecretKey: viper.GetString("skyway.secret_key"),
@@ -33,6 +37,9 @@ var recordingStopCmd = &cobra.Command{
 func init() {
 	recordingCmd.AddCommand(recordingStopCmd)
 
-	recordingStopCmd.Flags().String("channel-id", "", "Channel ID")
+	recordingStopCmd.Flags().String("channel-id", "", "Channel ID (legacy Channel API)")
+	recordingStopCmd.Flags().String("room-id", "", "Room ID (Room API)")
 	recordingStopCmd.Flags().String("session-id", "", "RecordingSession ID")
+	recordingStopCmd.MarkFlagsMutuallyExclusive("channel-id", "room-id")
+	recordingStopCmd.MarkFlagsOneRequired("channel-id", "room-id")
 }

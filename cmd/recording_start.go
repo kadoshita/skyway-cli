@@ -14,9 +14,12 @@ var recordingStartCmd = &cobra.Command{
 	Short: "Start recording by create a recording session",
 	Long: `Start recording by create a recording session.
 Note: You can specify the single publication ID and content type.
-This command cannot specify multiple publication IDs yet.`,
+This command cannot specify multiple publication IDs yet.
+Provide exactly one of --channel-id (legacy Channel API) or --room-id (Room API).`,
 	Run: func(cmd *cobra.Command, args []string) {
 		channelId, err := cmd.Flags().GetString("channel-id")
+		cobra.CheckErr(err)
+		roomId, err := cmd.Flags().GetString("room-id")
 		cobra.CheckErr(err)
 		pretty, err := cmd.Flags().GetBool("pretty")
 		cobra.CheckErr(err)
@@ -35,6 +38,7 @@ This command cannot specify multiple publication IDs yet.`,
 
 		in := actions.RecordingStartInput{
 			ChannelId:         channelId,
+			RoomId:            roomId,
 			PublicationId:     publicationId,
 			ContentType:       contentType,
 			OutputServiceName: outputServiceName,
@@ -51,8 +55,11 @@ This command cannot specify multiple publication IDs yet.`,
 func init() {
 	recordingCmd.AddCommand(recordingStartCmd)
 
-	recordingStartCmd.Flags().String("channel-id", "", "Channel ID")
+	recordingStartCmd.Flags().String("channel-id", "", "Channel ID (legacy Channel API)")
+	recordingStartCmd.Flags().String("room-id", "", "Room ID (Room API — the successor to Channel API)")
 	recordingStartCmd.Flags().String("publication-id", "*", "Publication ID")
 	recordingStartCmd.Flags().String("content-type", "", "Content type")
 	recordingStartCmd.Flags().String("output-service", "", "Target service of save recording files")
+	recordingStartCmd.MarkFlagsMutuallyExclusive("channel-id", "room-id")
+	recordingStartCmd.MarkFlagsOneRequired("channel-id", "room-id")
 }

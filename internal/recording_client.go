@@ -130,7 +130,15 @@ func LoadRecordingOutputServiceConfig(config map[string]interface{}) (RecordingO
 	return outputService, nil
 }
 
-func CreateSession(channelId string, publicationId string, contentType string, output RecordingOutputService, token string, url string) (CreateRecordingSessionResponse, error) {
+// sessionsBaseURL returns the "sessions" collection URL for either a channel
+// or a room. scope is "channels" or "rooms" (URL segment as-is).
+func sessionsBaseURL(baseURL, scope, id string) string {
+	return fmt.Sprintf("%s/%s/%s/sessions", baseURL, scope, id)
+}
+
+// createSession posts a new session under either channels/{id} or rooms/{id}.
+// Both API variants take the same request body shape.
+func createSession(scope, scopeId, publicationId, contentType string, output RecordingOutputService, token, url string) (CreateRecordingSessionResponse, error) {
 	var response CreateRecordingSessionResponse
 
 	var request CreateRecordingSessionParams
@@ -159,7 +167,7 @@ func CreateSession(channelId string, publicationId string, contentType string, o
 	}
 
 	bodyReader := bytes.NewReader(requestBody)
-	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/channels/%s/sessions", url, channelId), bodyReader)
+	req, err := http.NewRequest(http.MethodPost, sessionsBaseURL(url, scope, scopeId), bodyReader)
 	if err != nil {
 		return response, err
 	}
@@ -188,9 +196,9 @@ func CreateSession(channelId string, publicationId string, contentType string, o
 	return response, nil
 }
 
-func GetSession(channelId string, sessionId string, token string, url string) (GetRecordingSessionResponse, error) {
+func getSession(scope, scopeId, sessionId, token, url string) (GetRecordingSessionResponse, error) {
 	var response GetRecordingSessionResponse
-	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/channels/%s/sessions/%s", url, channelId, sessionId), nil)
+	req, err := http.NewRequest(http.MethodGet, sessionsBaseURL(url, scope, scopeId)+"/"+sessionId, nil)
 	if err != nil {
 		return response, err
 	}
@@ -219,9 +227,9 @@ func GetSession(channelId string, sessionId string, token string, url string) (G
 	return response, nil
 }
 
-func DeleteSession(channelId string, sessionId string, token string, url string) (DeleteRecordingSessionResponse, error) {
+func deleteSession(scope, scopeId, sessionId, token, url string) (DeleteRecordingSessionResponse, error) {
 	var response DeleteRecordingSessionResponse
-	req, err := http.NewRequest(http.MethodDelete, fmt.Sprintf("%s/channels/%s/sessions/%s", url, channelId, sessionId), nil)
+	req, err := http.NewRequest(http.MethodDelete, sessionsBaseURL(url, scope, scopeId)+"/"+sessionId, nil)
 	if err != nil {
 		return response, err
 	}
@@ -247,4 +255,36 @@ func DeleteSession(channelId string, sessionId string, token string, url string)
 
 	// TODO: 生のresponseも返して、デバッグログで表示させたい
 	return response, nil
+}
+
+// CreateSession creates a recording session scoped to a Channel (deprecated
+// Channel API). Prefer CreateSessionForRoom for new work.
+func CreateSession(channelId string, publicationId string, contentType string, output RecordingOutputService, token string, url string) (CreateRecordingSessionResponse, error) {
+	return createSession("channels", channelId, publicationId, contentType, output, token, url)
+}
+
+// CreateSessionForRoom creates a recording session under the Room API path
+// /v1/rooms/{roomId}/sessions.
+func CreateSessionForRoom(roomId string, publicationId string, contentType string, output RecordingOutputService, token string, url string) (CreateRecordingSessionResponse, error) {
+	return createSession("rooms", roomId, publicationId, contentType, output, token, url)
+}
+
+// GetSession fetches a recording session scoped to a Channel.
+func GetSession(channelId string, sessionId string, token string, url string) (GetRecordingSessionResponse, error) {
+	return getSession("channels", channelId, sessionId, token, url)
+}
+
+// GetSessionForRoom fetches a recording session scoped to a Room.
+func GetSessionForRoom(roomId string, sessionId string, token string, url string) (GetRecordingSessionResponse, error) {
+	return getSession("rooms", roomId, sessionId, token, url)
+}
+
+// DeleteSession stops (finalizes) a recording session scoped to a Channel.
+func DeleteSession(channelId string, sessionId string, token string, url string) (DeleteRecordingSessionResponse, error) {
+	return deleteSession("channels", channelId, sessionId, token, url)
+}
+
+// DeleteSessionForRoom stops a recording session scoped to a Room.
+func DeleteSessionForRoom(roomId string, sessionId string, token string, url string) (DeleteRecordingSessionResponse, error) {
+	return deleteSession("rooms", roomId, sessionId, token, url)
 }
