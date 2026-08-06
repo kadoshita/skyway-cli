@@ -1,7 +1,9 @@
 package actions
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 
@@ -104,6 +106,71 @@ func RoomClose(ctx context.Context, in RoomCloseInput, out io.Writer) error {
 	}
 	_, err = fmt.Fprintln(out, "Room closed:", in.Id)
 	return err
+}
+
+// RoomWatchInput drives `skyway-cli room watch`.
+type RoomWatchInput struct {
+	Id        string
+	Name      string
+	AppId     string
+	SecretKey string
+	URL       string
+	Pretty    bool
+}
+
+// roomWatchTokenTmpl is the v2-shaped Auth Token template used to subscribe
+// to Room events on rtc-api. rtc-api still validates v2 tokens today; when
+// v3 acceptance is confirmed this template can be swapped for DefaultTokenTemplateV3.
+const roomWatchTokenTmpl = `{
+  "jti": "JTI_PLACEHOLDER",
+  "iat": 0,
+  "exp": 0,
+  "version": 2,
+  "scope": {
+    "app": {
+      "id": "APP_ID_PLACEHOLDER",
+      "actions": [
+        "read"
+      ],
+      "turn": true,
+      "channels": [
+        {
+          "id": "%s",
+          "name": "%s",
+          "actions": [
+            "read"
+          ],
+          "members": []
+        }
+      ]
+    }
+  }
+}`
+
+// RoomWatch subscribes to Room events over WebSocket and streams each event
+// as JSON to out. Blocks until SIGINT or the WebSocket closes.
+func RoomWatch(ctx context.Context, in RoomWatchInput, out io.Writer) error {
+	token, err := GenerateToken(fmt.Sprintf(roomWatchTokenTmpl, in.Id, in.Name), in.AppId, in.SecretKey, 3*24*60*60, []string{})
+	if err != nil {
+		return err
+	}
+
+	handleEvents := make(chan string)
+	go func() {
+		for event := range handleEvents {
+			if in.Pretty {
+				var buffer bytes.Buffer
+				if err := json.Indent(&buffer, []byte(event), "", "  "); err != nil {
+					fmt.Fprintln(out, event)
+					continue
+				}
+				fmt.Fprintln(out, buffer.String())
+			} else {
+				fmt.Fprintln(out, event)
+			}
+		}
+	}()
+	return internal.SubscribeRoomEvents(in.Id, in.Name, token, in.AppId, in.URL, handleEvents)
 }
 
 // RoomMemberRemoveInput drives `skyway-cli room member remove`.
