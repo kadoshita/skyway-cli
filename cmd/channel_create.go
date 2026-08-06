@@ -6,14 +6,16 @@ import (
 	"github.com/spf13/viper"
 )
 
-// channelCreateCmd represents the create command
+// channelCreateCmd represents the (deprecated) create command
 var channelCreateCmd = &cobra.Command{
-	Use:   "create",
-	Short: "Create a channel",
+	Use:        "create",
+	Short:      "Create a channel (deprecated: use `room create`)",
+	Deprecated: "Use `skyway-cli room create` instead.",
 	PreRun: func(cmd *cobra.Command, args []string) {
 		viper.BindPFlag("skyway.channel.url", cmd.Flags().Lookup("url"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		warnChannelDeprecated()
 		channelName, err := cmd.Flags().GetString("name")
 		cobra.CheckErr(err)
 		metadata, err := cmd.Flags().GetString("metadata")

@@ -6,15 +6,17 @@ import (
 	"github.com/spf13/viper"
 )
 
-// channelGetCmd represents the get command
+// channelGetCmd represents the (deprecated) get command
 var channelGetCmd = &cobra.Command{
-	Use:   "get",
-	Short: "Get a channel",
-	Args:  cobra.ExactArgs(1),
+	Use:        "get",
+	Short:      "Get a channel (deprecated: use `room get`)",
+	Args:       cobra.ExactArgs(1),
+	Deprecated: "Use `skyway-cli room get` instead.",
 	PreRun: func(cmd *cobra.Command, args []string) {
 		viper.BindPFlag("skyway.channel.url", cmd.Flags().Lookup("url"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		warnChannelDeprecated()
 		pretty, err := cmd.Flags().GetBool("pretty")
 		cobra.CheckErr(err)
 

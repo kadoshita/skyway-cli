@@ -6,14 +6,16 @@ import (
 	"github.com/spf13/viper"
 )
 
-// channelWatchCmd represents the watch command
+// channelWatchCmd represents the (deprecated) watch command
 var channelWatchCmd = &cobra.Command{
-	Use:   "watch",
-	Short: "Watch channel events",
+	Use:        "watch",
+	Short:      "Watch channel events (deprecated: use `room watch`)",
+	Deprecated: "Use `skyway-cli room watch` instead.",
 	PreRun: func(cmd *cobra.Command, args []string) {
 		viper.BindPFlag("skyway.rtc_api.url", cmd.Flags().Lookup("url"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		warnChannelDeprecated()
 		id, err := cmd.Flags().GetString("id")
 		cobra.CheckErr(err)
 		name, err := cmd.Flags().GetString("name")

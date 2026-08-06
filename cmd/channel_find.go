@@ -6,14 +6,16 @@ import (
 	"github.com/spf13/viper"
 )
 
-// channelFindCmd represents the find command
+// channelFindCmd represents the (deprecated) find command
 var channelFindCmd = &cobra.Command{
-	Use:   "find",
-	Short: "Find a channel by id or name",
+	Use:        "find",
+	Short:      "Find a channel by id or name (deprecated: use `room find`)",
+	Deprecated: "Use `skyway-cli room find` instead.",
 	PreRun: func(cmd *cobra.Command, args []string) {
 		viper.BindPFlag("skyway.channel.url", cmd.Flags().Lookup("url"))
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		warnChannelDeprecated()
 		id, err := cmd.Flags().GetString("id")
 		cobra.CheckErr(err)
 		name, err := cmd.Flags().GetString("name")
