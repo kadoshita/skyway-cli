@@ -3,6 +3,8 @@ skyway:
   secret_key: <SECRET_KEY>
   channel:
     url: https://channel.skyway.ntt.com/v1/json-rpc
+  room:
+    url: https://room.skyway.ntt.com/v1/json-rpc
   rtc_api:
     url: wss://rtc-api.skyway.ntt.com/ws
   recording:
@@ -21,63 +23,44 @@ skyway:
         access_key_id: ACCESS_KEY_ID
         secret_access_key: SECRET_ACCESS_KEY
         region: ap-northeast-1
+  webhook:
+    # SkyWay Console で発行された Webhook 署名検証キー (hex)
+    signing_key: <WEBHOOK_SIGNING_KEY_HEX>
+  stt:
+    # STT は β 提供停止中のため、URL は SkyWay の最新ドキュメントに従って設定してください
+    url: ""
   token:
     expire: 3600
+    # Auth Token バージョン: 3 (最新, 既定) または 2 (レガシー)
+    version: 3
+    # v3 用テンプレート例。空の場合は組み込みの既定 v3 テンプレートが使われます。
+    # v2 を利用する場合は必ずテンプレートを設定してください。
     tmpl: |
       {
         "jti": "JTI_PLACEHOLDER",
         "iat": 0,
         "exp": 0,
-        "version": 2,
+        "version": 3,
         "scope": {
-          "app": {
-            "id": "APP_ID_PLACEHOLDER",
-            "actions": [
-              "read"
-            ],
-            "turn": true,
-            "channels": [
-              {
-                "id": "*",
+          "appId": "APP_ID_PLACEHOLDER",
+          "turn": { "enabled": true },
+          "analytics": { "enabled": true },
+          "rooms": [
+            {
+              "name": "*",
+              "methods": ["create", "close", "updateMetadata"],
+              "sfu": { "enabled": true, "maxSubscribersLimit": 99 },
+              "member": {
                 "name": "*",
-                "actions": [
-                  "write"
-                ],
-                "members": [
-                  {
-                    "id": "*",
-                    "name": "*",
-                    "actions": [
-                      "write"
-                    ],
-                    "publication": {
-                      "actions": [
-                        "write"
-                      ]
-                    },
-                    "subscription": {
-                      "actions": [
-                        "write"
-                      ]
-                    }
-                  }
-                ],
-                "sfuBots": [
-                  {
-                    "actions": [
-                      "write"
-                    ],
-                    "forwardings": [
-                      {
-                        "actions": [
-                          "write"
-                        ]
-                      }
-                    ]
-                  }
-                ]
+                "methods": ["publish", "subscribe", "updateMetadata"],
+                "publication": {
+                  "methods": ["publish", "unpublish", "updateMetadata", "enable", "disable"]
+                },
+                "subscription": {
+                  "methods": ["subscribe", "unsubscribe"]
+                }
               }
-            ]
-          }
+            }
+          ]
         }
       }
