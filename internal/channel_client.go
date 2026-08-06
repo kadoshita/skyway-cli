@@ -12,29 +12,8 @@ import (
 	"github.com/ybbus/jsonrpc/v3"
 )
 
-type Member struct {
-	Id       string `json:"id"`
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Subtype  string `json:"subtype"`
-	Metadata string `json:"metadata"`
-}
-
-type Publication struct {
-	Id                string `json:"id"`
-	PublisherId       string `json:"publisherId"`
-	ContentType       string `json:"contentType"`
-	IsEnabled         bool   `json:"isEnabled"`
-	OriginId          string `json:"originId"`
-	OriginPublisherId string `json:"originPublisherId"`
-	Metadata          string `json:"metadata"`
-}
-
-type Subscription struct {
-	Id            string `json:"id"`
-	PublicationId string `json:"publicationId"`
-	SubscriberId  string `json:"subscriberId"`
-}
+// Member, Publication, and Subscription live in internal/domain.go and are
+// shared between the Channel and Room JSON-RPC clients.
 
 type Channel struct {
 	Id            string         `json:"id"`
