@@ -182,9 +182,11 @@ func DecodeToken(token string) (SkyWayAuthToken, error) {
 	return decoded, err
 }
 
-// VerifyToken checks HMAC signature and structural constraints of a v2 Auth
-// Token (jti UUIDv4, iat/exp seconds, exp ≤ iat+72h, scope.app.id UUIDv4,
-// total size ≤ 7KB, version ∈ {0,1,2}).
+// VerifyToken checks HMAC signature and structural constraints of a SkyWay
+// Auth Token. version ∈ {0,1,2} is treated as the v2-shaped payload
+// (scope.app.id); version == 3 uses the flattened v3 shape (scope.appId,
+// optional scope.rooms[]). Shared checks (jti UUIDv4, iat/exp seconds,
+// exp ≤ iat+72h, total size ≤ 7KB) apply to both.
 func VerifyToken(tokenString string, secretKey string) error {
 	var decoded = jwt.MapClaims{}
 	_, err := jwt.ParseWithClaims(tokenString, decoded, func(t *jwt.Token) (interface{}, error) {
@@ -253,39 +255,28 @@ func VerifyToken(tokenString string, secretKey string) error {
 		return fmt.Errorf("exp should be less than 72 hours from iat. iat: %d exp: %d", iat, exp)
 	}
 
-	if version != 0 && version != 1 && version != 2 {
-		return fmt.Errorf("version should be undefined, 1 or 2. value: %d", version)
+	if version != 0 && version != 1 && version != 2 && version != 3 {
+		return fmt.Errorf("version should be undefined, 1, 2 or 3. value: %d", version)
 	}
 
 	if scope == nil {
 		return fmt.Errorf("scope is required")
 	}
 	// scopeがオブジェクトでは無い場合はエラー
-	if _, ok := scope.(map[string]interface{}); !ok {
+	scopeMap, ok := scope.(map[string]interface{})
+	if !ok {
 		return fmt.Errorf("scope should be object. value: %v", scope)
 	}
 
-	scopeMap := scope.(map[string]interface{})
-	if _, ok := scopeMap["app"]; !ok {
-		return fmt.Errorf("scope.app is required")
-	}
-	// scope.appがオブジェクトでは無い場合はエラー
-	if _, ok := scopeMap["app"].(map[string]interface{}); !ok {
-		return fmt.Errorf("scope.app should be object. value: %v", scopeMap["app"])
-	}
-
-	appMap := scopeMap["app"].(map[string]interface{})
-	if _, ok := appMap["id"]; !ok {
-		return fmt.Errorf("scope.app.id is required")
-	}
-	// scope.app.idがUUID v4形式ではない場合はエラー
-	appId := appMap["id"].(string)
-	parsed, err = uuid.Parse(appId)
-	if err != nil {
-		return fmt.Errorf("scope.app.id should be UUID. value: %s", appId)
-	}
-	if parsed.Version() != 4 {
-		return fmt.Errorf("scope.app.id should be UUID v4. value: %s version: %d", appId, parsed.Version())
+	// v3 (scope.appId) と v2 (scope.app.id) で検証経路が分かれる
+	if version == 3 {
+		if err := verifyScopeV3(scopeMap); err != nil {
+			return err
+		}
+	} else {
+		if err := verifyScopeV2(scopeMap); err != nil {
+			return err
+		}
 	}
 
 	// tokenのサイズが7KBを超えている場合はエラー
@@ -296,27 +287,131 @@ func VerifyToken(tokenString string, secretKey string) error {
 	return nil
 }
 
-// TokenGenerateInput is what `skyway-cli token` needs to issue a token.
-type TokenGenerateInput struct {
-	AppId     string
-	SecretKey string
-	Expire    int
-	Tmpl      string
-	IsAdmin   bool
+func verifyScopeV2(scopeMap map[string]interface{}) error {
+	if _, ok := scopeMap["app"]; !ok {
+		return fmt.Errorf("scope.app is required")
+	}
+	appMap, ok := scopeMap["app"].(map[string]interface{})
+	if !ok {
+		return fmt.Errorf("scope.app should be object. value: %v", scopeMap["app"])
+	}
+
+	if _, ok := appMap["id"]; !ok {
+		return fmt.Errorf("scope.app.id is required")
+	}
+	appIdStr, ok := appMap["id"].(string)
+	if !ok {
+		return fmt.Errorf("scope.app.id should be string. value: %v", appMap["id"])
+	}
+	parsed, err := uuid.Parse(appIdStr)
+	if err != nil {
+		return fmt.Errorf("scope.app.id should be UUID. value: %s", appIdStr)
+	}
+	if parsed.Version() != 4 {
+		return fmt.Errorf("scope.app.id should be UUID v4. value: %s version: %d", appIdStr, parsed.Version())
+	}
+	return nil
 }
 
-// TokenGenerate issues a token and prints it, matching the existing
-// `token`/`token --admin` behavior.
+func verifyScopeV3(scopeMap map[string]interface{}) error {
+	if _, ok := scopeMap["appId"]; !ok {
+		return fmt.Errorf("scope.appId is required")
+	}
+	appIdStr, ok := scopeMap["appId"].(string)
+	if !ok {
+		return fmt.Errorf("scope.appId should be string. value: %v", scopeMap["appId"])
+	}
+	parsed, err := uuid.Parse(appIdStr)
+	if err != nil {
+		return fmt.Errorf("scope.appId should be UUID. value: %s", appIdStr)
+	}
+	if parsed.Version() != 4 {
+		return fmt.Errorf("scope.appId should be UUID v4. value: %s version: %d", appIdStr, parsed.Version())
+	}
+
+	// scope.rooms が存在するなら配列である必要がある
+	if roomsRaw, ok := scopeMap["rooms"]; ok {
+		rooms, isArr := roomsRaw.([]interface{})
+		if !isArr {
+			return fmt.Errorf("scope.rooms should be array. value: %v", roomsRaw)
+		}
+		for i, r := range rooms {
+			room, isMap := r.(map[string]interface{})
+			if !isMap {
+				return fmt.Errorf("scope.rooms[%d] should be object. value: %v", i, r)
+			}
+			// member.sfu が存在するなら {enabled: bool, maxSubscribersLimit?: int}
+			if memberRaw, hasMember := room["member"]; hasMember {
+				member, isMemberMap := memberRaw.(map[string]interface{})
+				if !isMemberMap {
+					return fmt.Errorf("scope.rooms[%d].member should be object. value: %v", i, memberRaw)
+				}
+				if sfuRaw, hasSfu := member["sfu"]; hasSfu {
+					sfu, isSfuMap := sfuRaw.(map[string]interface{})
+					if !isSfuMap {
+						return fmt.Errorf("scope.rooms[%d].member.sfu should be object. value: %v", i, sfuRaw)
+					}
+					if enabledRaw, hasEnabled := sfu["enabled"]; hasEnabled {
+						if _, isBool := enabledRaw.(bool); !isBool {
+							return fmt.Errorf("scope.rooms[%d].member.sfu.enabled should be bool. value: %v", i, enabledRaw)
+						}
+					}
+					if maxRaw, hasMax := sfu["maxSubscribersLimit"]; hasMax {
+						if _, isNum := maxRaw.(float64); !isNum {
+							return fmt.Errorf("scope.rooms[%d].member.sfu.maxSubscribersLimit should be number. value: %v", i, maxRaw)
+						}
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// TokenGenerateInput is what `skyway-cli token` needs to issue a token.
+type TokenGenerateInput struct {
+	AppId        string
+	SecretKey    string
+	Expire       int
+	Tmpl         string
+	Version      int      // 2 = legacy, 3 = current default. Ignored for admin tokens.
+	SetOverrides []string // "key=value" pairs applied to the template via sjson.
+	IsAdmin      bool
+}
+
+// TokenGenerate issues a token and prints it. Dispatches to v2 or v3 based on
+// in.Version; admin tokens bypass the version switch.
 func TokenGenerate(ctx context.Context, in TokenGenerateInput, out io.Writer) error {
 	if in.IsAdmin {
-		s, err := GenerateAdminToken(in.AppId, in.SecretKey, in.Expire, []string{})
+		s, err := GenerateAdminToken(in.AppId, in.SecretKey, in.Expire, in.SetOverrides)
 		if err != nil {
 			return err
 		}
 		_, err = fmt.Fprintln(out, s)
 		return err
 	}
-	s, err := GenerateToken(in.Tmpl, in.AppId, in.SecretKey, in.Expire, []string{})
+
+	var (
+		s   string
+		err error
+	)
+	// version は未指定 (0) の場合、v3 (最新) を既定にする
+	version := in.Version
+	if version == 0 {
+		version = 3
+	}
+
+	switch version {
+	case 3:
+		s, err = GenerateTokenV3(in.Tmpl, in.AppId, in.SecretKey, in.Expire, in.SetOverrides)
+	case 1, 2:
+		if in.Tmpl == "" {
+			return fmt.Errorf("token template (--tmpl or skyway.token.tmpl) is required for v%d", version)
+		}
+		s, err = GenerateToken(in.Tmpl, in.AppId, in.SecretKey, in.Expire, in.SetOverrides)
+	default:
+		return fmt.Errorf("unsupported token version: %d (supported: 2, 3)", version)
+	}
 	if err != nil {
 		return err
 	}
@@ -379,22 +474,38 @@ func TokenDecode(ctx context.Context, in TokenDecodeInput, out io.Writer) error 
 
 // TokenServeInput drives `skyway-cli token serve`.
 type TokenServeInput struct {
-	AppId     string
-	SecretKey string
-	Expire    int
-	Tmpl      string
-	Port      int
+	AppId        string
+	SecretKey    string
+	Expire       int
+	Tmpl         string
+	Version      int
+	SetOverrides []string
+	Port         int
 }
 
 // TokenServe starts an HTTP server that returns a freshly-issued token on
-// GET /token. Blocks until the server stops.
+// GET /token. Blocks until the server stops. Dispatches on Version so a
+// deployment can pin the v2 shape when its client SDKs still expect it.
 func TokenServe(ctx context.Context, in TokenServeInput, out io.Writer) error {
 	server := echo.New()
 	server.HideBanner = true
 	server.Use(middleware.Logger())
 
 	server.GET("/token", func(c echo.Context) error {
-		tokenString, err := GenerateToken(in.Tmpl, in.AppId, in.SecretKey, in.Expire, []string{})
+		version := in.Version
+		if version == 0 {
+			version = 3
+		}
+		var (
+			tokenString string
+			err         error
+		)
+		switch version {
+		case 3:
+			tokenString, err = GenerateTokenV3(in.Tmpl, in.AppId, in.SecretKey, in.Expire, in.SetOverrides)
+		default:
+			tokenString, err = GenerateToken(in.Tmpl, in.AppId, in.SecretKey, in.Expire, in.SetOverrides)
+		}
 		if err != nil {
 			return c.String(500, err.Error())
 		}

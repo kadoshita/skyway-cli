@@ -335,6 +335,116 @@ func TestVerify(t *testing.T) {
 			}
 		})
 	})
+	t.Run("v3", func(t *testing.T) {
+		t.Run("正常なv3トークンの場合はエラーが発生しない", func(t *testing.T) {
+			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+				"iat":     int(time.Now().Unix()),
+				"exp":     int(time.Now().Add(time.Duration(60) * time.Second).Unix()),
+				"jti":     uuid.New().String(),
+				"version": 3,
+				"scope":   map[string]interface{}{"appId": appId},
+			}).SignedString([]byte(secretKey))
+
+			if err := actions.VerifyToken(tokenString, secretKey); err != nil {
+				t.Errorf("正常なv3トークンでエラー: %v", err)
+			}
+		})
+		t.Run("scope.appIdが無い場合はエラー", func(t *testing.T) {
+			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+				"iat":     int(time.Now().Unix()),
+				"exp":     int(time.Now().Add(time.Duration(60) * time.Second).Unix()),
+				"jti":     uuid.New().String(),
+				"version": 3,
+				"scope":   map[string]interface{}{},
+			}).SignedString([]byte(secretKey))
+
+			if err := actions.VerifyToken(tokenString, secretKey); err == nil {
+				t.Error("scope.appIdが無い場合はエラー")
+			}
+		})
+		t.Run("scope.appIdがUUID v4形式ではない場合はエラー", func(t *testing.T) {
+			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+				"iat":     int(time.Now().Unix()),
+				"exp":     int(time.Now().Add(time.Duration(60) * time.Second).Unix()),
+				"jti":     uuid.New().String(),
+				"version": 3,
+				"scope":   map[string]interface{}{"appId": "invalid-app-id"},
+			}).SignedString([]byte(secretKey))
+
+			if err := actions.VerifyToken(tokenString, secretKey); err == nil {
+				t.Error("scope.appIdがUUID v4形式ではない場合はエラー")
+			}
+		})
+		t.Run("scope.roomsが配列で無い場合はエラー", func(t *testing.T) {
+			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+				"iat":     int(time.Now().Unix()),
+				"exp":     int(time.Now().Add(time.Duration(60) * time.Second).Unix()),
+				"jti":     uuid.New().String(),
+				"version": 3,
+				"scope":   map[string]interface{}{"appId": appId, "rooms": "not-array"},
+			}).SignedString([]byte(secretKey))
+
+			if err := actions.VerifyToken(tokenString, secretKey); err == nil {
+				t.Error("scope.roomsが配列で無い場合はエラー")
+			}
+		})
+		t.Run("member.sfu.enabledがbool以外の場合はエラー", func(t *testing.T) {
+			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+				"iat":     int(time.Now().Unix()),
+				"exp":     int(time.Now().Add(time.Duration(60) * time.Second).Unix()),
+				"jti":     uuid.New().String(),
+				"version": 3,
+				"scope": map[string]interface{}{
+					"appId": appId,
+					"rooms": []interface{}{
+						map[string]interface{}{
+							"name": "lesson",
+							"member": map[string]interface{}{
+								"sfu": map[string]interface{}{"enabled": "yes"},
+							},
+						},
+					},
+				},
+			}).SignedString([]byte(secretKey))
+
+			if err := actions.VerifyToken(tokenString, secretKey); err == nil {
+				t.Error("member.sfu.enabledがbool以外の場合はエラー")
+			}
+		})
+		t.Run("v3の正常系: rooms + sfu が有効なトークン", func(t *testing.T) {
+			tokenString, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+				"iat":     int(time.Now().Unix()),
+				"exp":     int(time.Now().Add(time.Duration(60) * time.Second).Unix()),
+				"jti":     uuid.New().String(),
+				"version": 3,
+				"scope": map[string]interface{}{
+					"appId": appId,
+					"rooms": []interface{}{
+						map[string]interface{}{
+							"name":    "lesson",
+							"methods": []string{"create"},
+							"member": map[string]interface{}{
+								"sfu": map[string]interface{}{"enabled": true, "maxSubscribersLimit": 10},
+							},
+						},
+					},
+				},
+			}).SignedString([]byte(secretKey))
+
+			if err := actions.VerifyToken(tokenString, secretKey); err != nil {
+				t.Errorf("正常系でエラー: %v", err)
+			}
+		})
+	})
+	t.Run("GenerateTokenV3で発行したトークンはVerifyで通る", func(t *testing.T) {
+		tokenString, err := actions.GenerateTokenV3("", appId, secretKey, 3600, nil)
+		if err != nil {
+			t.Fatalf("GenerateTokenV3 failed: %v", err)
+		}
+		if err := actions.VerifyToken(tokenString, secretKey); err != nil {
+			t.Errorf("VerifyToken failed on freshly-generated v3 token: %v", err)
+		}
+	})
 	t.Run("tokenのサイズが7KBを超えている場合はエラー", func(t *testing.T) {
 		// 7KBのランダムな文字列を生成
 		sevenKB := make([]byte, 7*1024)
