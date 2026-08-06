@@ -13,13 +13,6 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 )
 
-// SkyWay webhook signature headers. Names taken from the SkyWay Webhook
-// specification.
-const (
-	WebhookHeaderTimestamp = "X-SkyWay-Request-Timestamp"
-	WebhookHeaderSignature = "X-SkyWay-Signature"
-)
-
 // WebhookServeInput drives `skyway-cli webhook serve`.
 type WebhookServeInput struct {
 	SigningKey string
@@ -51,8 +44,8 @@ func WebhookServe(ctx context.Context, in WebhookServeInput, out io.Writer) erro
 		if challenge := internal.IsWebhookChallenge(body); challenge != "" {
 			return c.String(http.StatusOK, challenge)
 		}
-		ts := c.Request().Header.Get(WebhookHeaderTimestamp)
-		sig := c.Request().Header.Get(WebhookHeaderSignature)
+		ts := c.Request().Header.Get(internal.WebhookHeaderTimestamp)
+		sig := c.Request().Header.Get(internal.WebhookHeaderSignature)
 		if err := internal.VerifyWebhookSignature(body, ts, sig, in.SigningKey, in.AllowStale); err != nil {
 			slog.Warn("webhook signature verification failed", "err", err)
 			return c.String(http.StatusUnauthorized, "signature verification failed")
