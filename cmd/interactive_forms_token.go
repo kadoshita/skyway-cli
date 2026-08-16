@@ -61,7 +61,7 @@ func formTokenGenerate(ctx context.Context, out io.Writer) error {
 				Value(&useSFU),
 			huh.NewInput().Title("SFU maxSubscribersLimit").
 				Description("0-99 の範囲。多いほど SFU の負荷が高くなる").
-				Value(&maxSubs).Validate(validPositiveInt),
+				Value(&maxSubs).Validate(validSFUMaxSubscribersLimit),
 		).WithHideFunc(func() bool { return mode == tokenModeAdmin || version != "3" }),
 	)
 	if err := form.RunWithContext(ctx); err != nil {
@@ -71,17 +71,32 @@ func formTokenGenerate(ctx context.Context, out io.Writer) error {
 	expire, _ := strconv.Atoi(expireStr)
 	vNum, _ := strconv.Atoi(version)
 	var overrides []string
-	if mode == tokenModeAuth && version == "3" && useSFU {
-		overrides = append(overrides,
-			"scope.rooms.0.sfu.enabled=true",
-			"scope.rooms.0.sfu.maxSubscribersLimit="+maxSubs,
-		)
+	var tmpl string
+	if mode == tokenModeAuth && version == "3" {
+		if useSFU {
+			overrides = append(overrides,
+				"scope.rooms.0.sfu.enabled=true",
+				"scope.rooms.0.sfu.maxSubscribersLimit="+maxSubs,
+			)
+		} else {
+			// デフォルトテンプレートには sfu.enabled=true, maxSubscribersLimit=99
+			// が焼き込まれているため、enabled=false の override だけでは
+			// maxSubscribersLimit が残ってしまう。テンプレートから消しておく。
+			var err error
+			tmpl, err = actions.DeleteTokenTemplateKeys(actions.DefaultTokenTemplateV3,
+				[]string{"scope.rooms.0.sfu.maxSubscribersLimit"})
+			if err != nil {
+				return err
+			}
+			overrides = append(overrides, "scope.rooms.0.sfu.enabled=false")
+		}
 	}
 
 	in := actions.TokenGenerateInput{
 		AppId:        appId,
 		SecretKey:    secretKey,
 		Expire:       expire,
+		Tmpl:         tmpl,
 		Version:      vNum,
 		SetOverrides: overrides,
 		IsAdmin:      mode == tokenModeAdmin,
@@ -186,6 +201,20 @@ func validPositiveInt(s string) error {
 	}
 	if n <= 0 {
 		return fmt.Errorf("0 より大きい値を入力してください")
+	}
+	return nil
+}
+
+// validSFUMaxSubscribersLimit is a huh validator for the SFU
+// maxSubscribersLimit field, which accepts 0-99 (unlike the other numeric
+// fields in this form, 0 is a valid value here).
+func validSFUMaxSubscribersLimit(s string) error {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return fmt.Errorf("整数を入力してください")
+	}
+	if n < 0 || n > 99 {
+		return fmt.Errorf("0 から 99 の範囲で入力してください")
 	}
 	return nil
 }
