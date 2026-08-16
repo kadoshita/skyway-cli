@@ -85,12 +85,51 @@ func ModifyTokenTemplate(tokenTmpl string, values []string) (string, error) {
 		if len(kv) != 2 {
 			return "", fmt.Errorf("invalid value: %s", v)
 		}
-		modifiedTokenTmpl, err := sjson.Set(tokenTmpl, kv[0], kv[1])
+		modifiedTokenTmpl, err := sjson.Set(tokenTmpl, kv[0], parseOverrideValue(kv[1]))
 		if err != nil {
 			return "", fmt.Errorf("failed to set value. key: %s, value: %s", kv[0], kv[1])
 		}
 		tokenTmpl = modifiedTokenTmpl
 		slog.Debug("Set value", "key", kv[0], "value", kv[1])
+	}
+	return tokenTmpl, nil
+}
+
+// parseOverrideValue converts a "key=value" override's raw value into a
+// typed Go value so sjson.Set serializes it as the matching JSON type.
+// Without this, every override value is a Go string, so sjson.Set always
+// quotes it (e.g. sfu.enabled=true would become the JSON string "true"
+// instead of the boolean true), which fails to unmarshal into bool/int
+// struct fields. Values that aren't a bool or number literal pass through
+// unchanged as strings (e.g. scope.rooms.0.name=lesson-*).
+func parseOverrideValue(raw string) interface{} {
+	switch raw {
+	case "true":
+		return true
+	case "false":
+		return false
+	}
+	if n, err := strconv.Atoi(raw); err == nil {
+		return n
+	}
+	if f, err := strconv.ParseFloat(raw, 64); err == nil {
+		return f
+	}
+	return raw
+}
+
+// DeleteTokenTemplateKeys removes each JSON pointer path from tokenTmpl.
+// Unlike ModifyTokenTemplate's overrides (which can only add or replace a
+// value), this drops the key entirely — needed to remove a value baked into
+// a template (e.g. DefaultTokenTemplateV3's maxSubscribersLimit) rather than
+// just overriding it.
+func DeleteTokenTemplateKeys(tokenTmpl string, paths []string) (string, error) {
+	for _, p := range paths {
+		modified, err := sjson.Delete(tokenTmpl, p)
+		if err != nil {
+			return "", fmt.Errorf("failed to delete key: %s", p)
+		}
+		tokenTmpl = modified
 	}
 	return tokenTmpl, nil
 }
