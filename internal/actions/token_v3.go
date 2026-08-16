@@ -46,8 +46,10 @@ type SkyWayAuthTokenV3Room struct {
 }
 
 type SkyWayAuthTokenV3Sfu struct {
-	Enabled             bool `json:"enabled"`
-	MaxSubscribersLimit int  `json:"maxSubscribersLimit,omitempty"`
+	Enabled bool `json:"enabled"`
+	// A pointer so an explicit 0 survives marshaling; omitempty on a plain
+	// int would drop a legitimate maxSubscribersLimit=0.
+	MaxSubscribersLimit *int `json:"maxSubscribersLimit,omitempty"`
 }
 
 type SkyWayAuthTokenV3Member struct {
@@ -64,8 +66,9 @@ type SkyWayAuthTokenV3PubSub struct {
 }
 
 type SkyWayAuthTokenV3MemberSfu struct {
-	Enabled             bool `json:"enabled"`
-	MaxSubscribersLimit int  `json:"maxSubscribersLimit,omitempty"`
+	Enabled bool `json:"enabled"`
+	// See SkyWayAuthTokenV3Sfu.MaxSubscribersLimit for why this is a pointer.
+	MaxSubscribersLimit *int `json:"maxSubscribersLimit,omitempty"`
 }
 
 // DefaultTokenTemplateV3 is a permissive starter template mirroring the v2
