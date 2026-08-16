@@ -18,11 +18,14 @@ var rootCmd = &cobra.Command{
 	Long: `skyway-cli is a command-line interface tool designed to support the development of SkyWay.
 By using this tool, you can automate and streamline the development process involving SkyWay's API.
 Its main features include easy API calls, and token generate.
-For engineers developing applications with SkyWay, this tool contributes to project efficiency and quality improvement.`,
+For engineers developing applications with SkyWay, this tool contributes to project efficiency and quality improvement.
+
+When run without a subcommand, skyway-cli launches the interactive wizard (same as running
+"skyway-cli interactive").`,
 	Version: "0.0.1",
-	// Uncomment the following line if your bare application
-	// has an action associated with it:
-	// Run: func(cmd *cobra.Command, args []string) { },
+	Run: func(cmd *cobra.Command, args []string) {
+		cobra.CheckErr(runInteractiveDefault(cmd))
+	},
 }
 
 func GenDocs() error {

@@ -8,6 +8,19 @@ import (
 	"golang.org/x/term"
 )
 
+// runInteractiveDefault launches the wizard. Used both by the explicit
+// `interactive`/`wizard` command and as rootCmd's default Run when no
+// subcommand is given.
+//
+// Requires a TTY. If stdin is not a terminal (e.g. piped input, CI), the
+// caller should fall back to flag-based commands.
+func runInteractiveDefault(cmd *cobra.Command) error {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return errors.New("interactive mode requires a TTY")
+	}
+	return runWizard(cmd.Context(), cmd.OutOrStdout())
+}
+
 // interactiveCmd is the wizard entry point: a top-level command that walks
 // the user through a form for whichever operation they pick from a menu.
 // Every non-interactive CLI command has a corresponding wizard flow so users
@@ -25,10 +38,7 @@ identical to running the flag-based command with the same parameters.
 Requires a TTY. If stdin is not a terminal (e.g. piped input, CI), fall back
 to the flag-based commands.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if !term.IsTerminal(int(os.Stdin.Fd())) {
-			cobra.CheckErr(errors.New("interactive mode requires a TTY"))
-		}
-		cobra.CheckErr(runWizard(cmd.Context(), cmd.OutOrStdout()))
+		cobra.CheckErr(runInteractiveDefault(cmd))
 	},
 }
 

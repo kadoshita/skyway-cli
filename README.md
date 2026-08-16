@@ -82,6 +82,8 @@ $ SKYWAY_APP_ID=8d89c0ae-8b95-47f8-b87d-7a0decce6887 skyway-cli channel get --ap
 $ skyway-cli interactive
 # あるいは alias:
 $ skyway-cli wizard
+# サブコマンドを指定しない場合もこのモードが起動します:
+$ skyway-cli
 ```
 
 上下キーで操作を選び、各パラメーターを順番に入力していくとコマンドが実行されます。SkyWay の用語 (JTI / SFU / Publication / Member など) を初見でも理解できる説明が各質問に付いています。
